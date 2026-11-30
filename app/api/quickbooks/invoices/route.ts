@@ -6,6 +6,7 @@ import { quickBooksItems } from "@/lib/quickbooks-items";
 import { quickBooksBaseItems, quickBooksInstallationChoices } from "@/lib/quickbooks-base-items";
 import { quickBooksInvoiceTaxRate } from "@/lib/quickbooks-invoice-tax";
 import { quickBooksServiceAddress } from "@/lib/quickbooks-address";
+import { isJobPaid } from "@/lib/job-billing";
 
 // Read the saved invoice directly from QuickBooks; never sync or mutate it here.
 export async function GET(request: Request) {
@@ -36,6 +37,7 @@ export async function POST(request: Request) {
     if (error || !job) throw new Error("Job not found.");
     if (!job.complete) throw new Error("Complete the job before creating an invoice.");
     if (job.quickbooks_invoice_id) throw new Error("This job already has a QuickBooks invoice.");
+    if (isJobPaid(job)) return NextResponse.json({ error: "This job is already paid. Send its receipt from Billing instead of creating a new unpaid QuickBooks invoice." }, { status: 409 });
     // Validate all mappings before creating any QuickBooks customer or invoice.
     const extraLines = additionalInvoiceLines(job.additional_items || [], job.additional_items?.length ? await quickBooksItems() : [], Boolean(job.tax_exempt), job.scheduled ? String(job.scheduled).slice(0, 10) : null);
 

@@ -7,6 +7,7 @@ import AppHeader from "@/components/AppHeader";
 import BillingReceiptDialog from "@/components/BillingReceiptDialog";
 import CompletionTextButton from "@/components/CompletionTextButton";
 import { matchesBillingSearch } from "@/lib/billing-search";
+import { jobBillingSection } from "@/lib/job-billing";
 import QuickBooksInvoicePreview, { QuickBooksInvoice } from "@/components/QuickBooksInvoicePreview";
 
 type BillingJob = {
@@ -29,6 +30,7 @@ type BillingJob = {
   job_status?: string | null;
   billing_name?: string | null;
   complete?: boolean | null;
+  archived?: boolean | null;
   paid_date?: string | Date | null;
   phone?: string | null;
   contact_number?: string | null;
@@ -116,6 +118,9 @@ export default function BillingPage() {
   useEffect(() => {
     fetchJobs();
     checkQuickBooks();
+    const refresh = () => { if (document.visibilityState === "visible") fetchJobs(); };
+    if (typeof window !== "undefined") window.addEventListener("focus", refresh);
+    return () => { if (typeof window !== "undefined") window.removeEventListener("focus", refresh); };
   }, []);
 
   const authenticatedFetch = async (url: string, options: RequestInit = {}) => {
@@ -261,17 +266,14 @@ export default function BillingPage() {
     await fetchJobs();
   };
 
-  const readyToBill = jobs.filter((job) => {
-    const status = job.job_status || (job.complete ? "completed" : "scheduled");
-    return job.complete && !["billed", "paid"].includes(status) && job.payment_status !== "paid";
-  });
+  const readyToBill = jobs.filter((job) => jobBillingSection(job) === "ready");
 
   const billedUnpaid = jobs.filter((job) =>
-    job.job_status === "billed" && job.payment_status !== "paid"
+    jobBillingSection(job) === "billed"
   );
 
   const paidJobs = jobs
-    .filter((j) => j.payment_status === "paid")
+    .filter((j) => jobBillingSection(j) === "paid")
     .sort((a, b) => {
       const aDate = parseJobDate(a.paid_date) || parseJobDate(a.scheduled);
       const bDate = parseJobDate(b.paid_date) || parseJobDate(b.scheduled);
@@ -429,7 +431,7 @@ export default function BillingPage() {
                           <div style={actionButtons}>
                           {job.quickbooks_invoice_id && <button type="button" style={linkButton} disabled={readingInvoiceId === job.id} onClick={event => { event.stopPropagation(); viewInvoice(job.id); }}>{readingInvoiceId === job.id ? "Loading invoice…" : "View QuickBooks invoice"}</button>}
                           {isPaid && <button type="button" style={{ ...invoiceButton, minHeight: 44 }} onClick={event => { event.stopPropagation(); setReceiptMessage(""); setReceiptJobId(job.id); }}>Send receipt</button>}
-                          {!job.invoice_number && quickBooksConnected ? (
+                          {!isPaid && !job.invoice_number && !job.quickbooks_invoice_id && quickBooksConnected ? (
                             <button
                               type="button"
                               onClick={(e) => { e.stopPropagation(); createInvoice(job.id); }}

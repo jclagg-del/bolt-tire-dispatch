@@ -15,6 +15,7 @@ import CompletionModal from "@/components/CompletionModal";
 import { isDeliveryService, isPickupService, isJhaExemptService, jobCompletionError, completionMileageUpdate, completionTorqueUpdate } from "@/lib/job-completion";
 import { type TireLabelJob } from "@/components/TireLabelPrint";
 import PrintLabelsButton from "@/components/PrintLabelsButton";
+import JobInvoiceButton from "@/components/JobInvoiceButton";
 import { normalizeVin, vinError } from "@/lib/vehicle-vin";
 
 type JobForm = {
@@ -96,6 +97,9 @@ export default function EditJobPage() {
   const id = Array.isArray(rawId) ? rawId[0] : rawId;
 
   const [form, setForm] = useState<JobForm | null>(null);
+  const [savedForm, setSavedForm] = useState<JobForm | null>(null);
+  const [quickbooksInvoiceId, setQuickbooksInvoiceId] = useState<string | null>(null);
+  const [invoicing, setInvoicing] = useState(false);
   const [completionTextJob, setCompletionTextJob] = useState<CompletionTextJob | null>(null);
   const [facilityName, setFacilityName] = useState<string | null>(null);
   const [savedServiceType, setSavedServiceType] = useState("");
@@ -157,6 +161,7 @@ export default function EditJobPage() {
         job_total,
         payment_status,
         invoice_number,
+        quickbooks_invoice_id,
         job_status,
         submitted_by_customer,
         customer_order_status,
@@ -200,7 +205,8 @@ export default function EditJobPage() {
     setSavedServiceType(data.service_type || "");
     setFacilityName(data.facility_name || null);
     setSavedTorqueFtLb(data.wheel_torque_ft_lb == null ? null : Number(data.wheel_torque_ft_lb));
-    setForm({
+    setQuickbooksInvoiceId(data.quickbooks_invoice_id || null);
+    const loadedForm: JobForm = {
       customer: data.customer || "",
       contact_name: data.contact_name || "",
       phone: data.phone || "",
@@ -261,7 +267,9 @@ export default function EditJobPage() {
       complete: Boolean(data.complete),
       sales_tax_rate: data.sales_tax_rate != null ? String(data.sales_tax_rate) : "",
       tax_exempt: Boolean(data.tax_exempt),
-    });
+    };
+    setForm(loadedForm);
+    setSavedForm(loadedForm);
   };
 
   useEffect(() => {
@@ -636,7 +644,7 @@ export default function EditJobPage() {
     <div style={shell}>
       <AppHeader />
 
-      <div style={page}>
+      <fieldset disabled={invoicing} style={{ ...page, border: 0, minWidth: 0 }}>
         <div style={heroCard}>
           <div style={heroTop}>
             <div>
@@ -657,6 +665,9 @@ export default function EditJobPage() {
             </div>
 
             <div style={heroActions}>
+              {id && <JobInvoiceButton job={{ ...savedForm, id, quickbooks_invoice_id: quickbooksInvoiceId }}
+                disabledReason={JSON.stringify(form) !== JSON.stringify(savedForm) ? "Save Changes before creating an invoice" : saving || completing || archiving ? "Wait for the job update to finish" : undefined}
+                onBusyChange={setInvoicing} onCreated={fetchJob} />}
               {completionTextJob && <CompletionTextButton key={String(completionTextJob.id)} job={completionTextJob} />}
               {id && !isJhaExemptService(savedServiceType) && <JobJhaButton jobId={id} />}
               <button
@@ -1005,7 +1016,7 @@ export default function EditJobPage() {
 
           <textarea name="notes" value={form.notes} onChange={handleChange} style={textarea} placeholder="Notes" />
         </div>
-      </div>
+      </fieldset>
 
       <CompletionModal
         show={showCompleteModal}

@@ -3,10 +3,10 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path'), Module = require('node:module'), ts = require('typescript');
 const React = require('react'), { renderToStaticMarkup } = require('react-dom/server');
 
-function fixture({ authenticated = true, linked = false, complete = true, balance = 1213.43, missingTires = false, role = 'office', passwordChange = false, customNumbers = false } = {}) {
+function fixture({ authenticated = true, linked = false, complete = true, paymentStatus = 'unpaid', balance = 1213.43, missingTires = false, role = 'office', passwordChange = false, customNumbers = false } = {}) {
   const calls = [], updates = [];
   const job = { id: 418, complete, customer: 'TEST ONLY', address:'123 Test Street, Pine Bush, NY 12566', scheduled:'2026-10-27T10:00:00', qty: 4, price_tires: 200, installation_cost: 299,
-    tire_disposal_fee: 14, ny_state_tire_fee: 10, additional_items: [], quickbooks_invoice_id: linked ? 'invoice-test' : null };
+    tire_disposal_fee: 14, ny_state_tire_fee: 10, additional_items: [], payment_status: paymentStatus, quickbooks_invoice_id: linked ? 'invoice-test' : null };
   const catalog = [{Id:'tire',Name:'Tires',Type:'NonInventory'},
     {Id:'passenger4',Name:'On-Site Mount & Balance - Passenger Vehicle (3 - 4 Tires)',Type:'Service'},
     {Id:'truck4',Name:'On-Site Mount & Balance - Light/Medium Truck (3 - 4 Tires)',Type:'Service'},
@@ -68,6 +68,11 @@ test('missing base items fail before creating a customer',async()=>{
 });
 test('already linked or incomplete jobs cannot create another invoice',async()=>{
   for(const options of [{linked:true},{complete:false}]){const f=fixture(options);assert.equal((await f.post()).status,500);assert.equal(f.calls.length,0);}
+});
+test('a paid completed job cannot acquire a new unpaid invoice or have its payment overwritten',async()=>{
+  const f=fixture({paymentStatus:'paid'});const response=await f.post();
+  assert.equal(response.status,409);assert.match((await response.json()).error,/already paid/);
+  assert.equal(f.calls.length,0);assert.equal(f.updates.length,0);
 });
 test('invoice preview reads only the linked invoice and cannot create or sync anything',async()=>{
   const f=fixture({linked:true});const r=await f.get();assert.equal(r.status,200);assert.equal(r.headers.get('cache-control'),'no-store');

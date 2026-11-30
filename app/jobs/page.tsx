@@ -7,6 +7,7 @@ import Link from "next/link";
 import AppHeader from "@/components/AppHeader";
 import JobJhaButton from "@/components/JobJhaButton";
 import CompletionTextButton from "@/components/CompletionTextButton";
+import JobInvoiceButton from "@/components/JobInvoiceButton";
 import { isJhaExemptService } from "@/lib/job-completion";
 import { isPaidTiresToOrder } from "@/lib/paid-tires-queue";
 
@@ -34,6 +35,7 @@ type Job = {
   job_total?: string | number | null;
   payment_status?: string | null;
   invoice_number?: string | null;
+  quickbooks_invoice_id?: string | null;
   job_status?: string | null;
   archived?: boolean | null;
   tires_ordered?: boolean | null;
@@ -246,6 +248,7 @@ function JobsPageContent() {
         job_total,
         payment_status,
         invoice_number,
+        quickbooks_invoice_id,
         job_status,
         archived,
         tires_ordered,
@@ -657,6 +660,7 @@ function JobsPageContent() {
 
                   <div style={infoTag}>{job.payment_status || "unpaid"}</div>
                   <CompletionTextButton key={String(job.id)} job={job} />
+                  <JobInvoiceButton job={job} onCreated={fetchJobs} />
                   {!isJhaExemptService(job.service_type) && <JobJhaButton jobId={job.id} />}
 
                   {total ? <div style={moneyTag}>{total}</div> : null}

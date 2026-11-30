@@ -5,6 +5,7 @@ import { supabase } from "@/lib/supabase";
 import { useRouter } from "next/navigation";
 import AppHeader from "@/components/AppHeader";
 import CompletionTextButton from "@/components/CompletionTextButton";
+import JobInvoiceButton from "@/components/JobInvoiceButton";
 
 type Job = {
   id: string | number;
@@ -17,6 +18,10 @@ type Job = {
   scheduled?: string | null;
   completed_at?: string | null;
   complete?: boolean | null;
+  payment_status?: string | null;
+  invoice_number?: string | null;
+  quickbooks_invoice_id?: string | null;
+  archived?: boolean | null;
   notes?: string | null;
   tires?: string | null;
   tire_manufacturer_part_number?: string | null;
@@ -116,6 +121,7 @@ export default function CompletedPage() {
 
                 <div style={cardActions}>
                   <CompletionTextButton key={String(job.id)} job={job} />
+                  <JobInvoiceButton job={job} onCreated={fetchJobs} />
                   <button
                     onClick={() => router.push(`/jobs/${job.id}`)}
                     style={editBtn}
