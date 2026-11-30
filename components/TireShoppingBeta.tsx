@@ -7,6 +7,7 @@ import { hasSupplierCost, installedTotal, supplierCostLabel, tireGrossProfit, wi
 import StaffTireCard from "@/components/StaffTireCard";
 import { tireDisplaySize, tireIsLightTruck } from "@/lib/tire-designation";
 import { sameTireVariant, supplierOffers, uniqueTireCards } from "@/lib/tire-supplier-offers";
+import { defaultTireSupplier } from "@/lib/tire-supplier-default";
 import { matchesBrands, tireBrands } from "@/lib/tire-brand-filter";
 import { matchesTireCategory, tireCategories, tireCategoryLabel } from "@/lib/tire-category-filter";
 import { hasTireStock, matchesTireStock } from "@/lib/tire-stock-filter";
@@ -1287,7 +1288,7 @@ export default function TireShoppingBeta({
                 })?.[1];
                 const priced = supplierAvailability.filter(hasSupplierCost);
                 const quoted = editingQuote ? selected.find(item => matchesSelection(item, tire)) : undefined;
-                const offer = priced.find(item => item.id === draft?.offerId) || priced.find(item => quoted && item.supplier === quoted.supplier && item.atdProductNumber === quoted.atdProductNumber) || priced.find(item => item.id === tire.id) || priced[0] || tire;
+                const offer = priced.find(item => item.id === draft?.offerId) || priced.find(item => quoted && item.supplier === quoted.supplier && item.atdProductNumber === quoted.atdProductNumber) || defaultTireSupplier(priced, staggered ? 2 : quantity) || priced.find(item => item.id === tire.id) || priced[0] || tire;
                 const price = draft?.price ?? (quoted?.quotePrice ?? tire.quotePrice).toFixed(2);
                 const display = withQuotePrice({ ...offer, imageUrl: offer.imageUrl || tire.imageUrl }, price.trim() === "" ? NaN : Number(price));
                 return <StaffTireCard key={tire.id} tire={display} offers={priced} price={price}
