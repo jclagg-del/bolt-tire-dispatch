@@ -8,6 +8,7 @@ import StaffTireCard from "@/components/StaffTireCard";
 import { tireDisplaySize, tireIsLightTruck } from "@/lib/tire-designation";
 import { sameTireVariant, supplierOffers, uniqueTireCards } from "@/lib/tire-supplier-offers";
 import { matchesBrands, tireBrands } from "@/lib/tire-brand-filter";
+import { matchesTireCategory, tireCategories, tireCategoryLabel } from "@/lib/tire-category-filter";
 import { hasTireStock, matchesTireStock } from "@/lib/tire-stock-filter";
 import SelectedQuoteTires from "@/components/SelectedQuoteTires";
 import TireResultControls from "@/components/TireResultControls";
@@ -251,7 +252,7 @@ export default function TireShoppingBeta({
     if (!saved || !Array.isArray(saved.products) || !Array.isArray(saved.selected)) return;
     setQuery(saved.query); setProducts(saved.products); setSelected(saved.selected); setQuantity(saved.quantity);
     setStaffDrafts(saved.staffDrafts || {});
-    setCategory(saved.category); setSelectedBrands(saved.selectedBrands); setMinPrice(saved.minPrice); setMaxPrice(saved.maxPrice);
+    setCategory(tireCategoryLabel(saved.category) || "All"); setSelectedBrands(saved.selectedBrands); setMinPrice(saved.minPrice); setMaxPrice(saved.maxPrice);
     setMinWarranty(saved.minWarranty); setLoadRange(saved.loadRange); setSpeedRating(saved.speedRating);
     setAvailableOnly(saved.availableOnly); setSnowOnly(saved.snowOnly); setRunFlatOnly(saved.runFlatOnly); setRebateOnly(saved.rebateOnly);
     setShowOutOfStock(saved.showOutOfStock === true);
@@ -407,15 +408,7 @@ export default function TireShoppingBeta({
     }
   }
 
-  const categories = useMemo(
-    () => [
-      "All",
-      ...Array.from(
-        new Set(products.map((item) => item.category).filter(Boolean)),
-      ),
-    ],
-    [products],
-  );
+  const categories = useMemo(() => tireCategories(products), [products]);
   const brands = useMemo(() => tireBrands(products), [products]);
   useEffect(() => {
     if (!products.length) return;
@@ -448,7 +441,7 @@ export default function TireShoppingBeta({
       uniqueTireCards(products
         .filter(
           (tire) =>
-            (category === "All" || tire.category === category) &&
+            matchesTireCategory(tire.category, category) &&
             (internal ? matchesTireStock(tire, availableOnly, showOutOfStock) :
               !availableOnly || tire.availability.local + tire.availability.localPlus > 0) &&
             (!snowOnly || tire.snowRated) &&
@@ -1107,7 +1100,7 @@ export default function TireShoppingBeta({
           <label>
             Category
             <select
-              value={category}
+              value={categories.find(item => matchesTireCategory(item, category)) || category}
               onChange={(event) => setCategory(event.target.value)}
             >
               {categories.map((item) => (
