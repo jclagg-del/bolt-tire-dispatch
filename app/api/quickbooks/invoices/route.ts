@@ -35,7 +35,6 @@ export async function POST(request: Request) {
     const admin = createAdminClient();
     const { data: job, error } = await admin.from("jobs").select("*").eq("id", jobId).single();
     if (error || !job) throw new Error("Job not found.");
-    if (!job.complete) throw new Error("Complete the job before creating an invoice.");
     if (job.quickbooks_invoice_id) throw new Error("This job already has a QuickBooks invoice.");
     if (isJobPaid(job)) return NextResponse.json({ error: "This job is already paid. Send its receipt from Billing instead of creating a new unpaid QuickBooks invoice." }, { status: 409 });
     // Validate all mappings before creating any QuickBooks customer or invoice.
@@ -177,7 +176,8 @@ export async function POST(request: Request) {
       sales_tax_rate: quickBooksInvoiceTaxRate(invoice, lines),
       job_total: total,
       payment_status: Number(invoice.Balance) === 0 ? "paid" : "unpaid",
-      job_status: Number(invoice.Balance) === 0 ? "paid" : "billed",
+      // Billing before completion must not hide an active scheduled job.
+      ...(job.complete ? { job_status: Number(invoice.Balance) === 0 ? "paid" : "billed" } : {}),
       paid_date: Number(invoice.Balance) === 0 ? new Date().toISOString() : null,
     }).eq("id", job.id);
     if (updateError) throw updateError;

@@ -13,7 +13,7 @@ function fixture({ authenticated = true, linked = false, complete = true, paymen
     {Id:'state',Name:'NYS Tire Disposal Fee',Type:'Service'}, {Id:'disposal',Name:'Waste Tire Fee',Type:'Service'},
     {Id:'category',Name:'Mount and balance',Type:'Category'}].filter(i => !missingTires || i.Id !== 'tire');
   const invoice = {Id:'invoice-test',DocNumber:'TEST123',CustomerRef:{name:'TEST ONLY'},TotalAmt:1213.43,Balance:balance,TxnTaxDetail:{TotalTax:90.43},Line:[]};
-  const admin = {from:table=>({select(){return this},eq(){return this},single:async()=>({data:job}),maybeSingle:async()=>({data:table==='staff_security'?{role,password_change_required:passwordChange}:null}),update(v){updates.push(v);return this},then(resolve){resolve({})}})};
+  const admin = {from:table=>({select(){return this},eq(){return this},not(){return this},single:async()=>({data:job}),maybeSingle:async()=>({data:table==='staff_security'?{role,password_change_required:passwordChange}:null}),update(v){updates.push(v);return this},then(resolve){resolve({data:table==='jobs'?[job]:[]})}})};
   const cache = new Map();
   function load(file) {
     file = path.resolve(__dirname,'..', file);
@@ -36,7 +36,7 @@ function fixture({ authenticated = true, linked = false, complete = true, paymen
     return mod.exports;
   }
   const route=load('app/api/quickbooks/invoices/route');
-  return {calls,updates,invoice,load,post:args=>route.POST(new Request('https://example.test/api/quickbooks/invoices',{method:'POST',body:JSON.stringify({jobId:418,...args})})),get:()=>route.GET(new Request('https://example.test/api/quickbooks/invoices?jobId=418'))};
+  return {calls,updates,invoice,load,sync:()=>load('app/api/quickbooks/sync/route').POST(new Request('https://example.test/api/quickbooks/sync',{method:'POST'})),post:args=>route.POST(new Request('https://example.test/api/quickbooks/invoices',{method:'POST',body:JSON.stringify({jobId:418,...args})})),get:()=>route.GET(new Request('https://example.test/api/quickbooks/invoices?jobId=418'))};
 }
 test('manual job asks for an installation service before any customer or invoice write',async()=>{
   const f=fixture();const res=await f.post();const body=await res.json();
@@ -66,8 +66,21 @@ test('invalid, category, and unrelated installation selections fail without writ
 test('missing base items fail before creating a customer',async()=>{
   const f=fixture({missingTires:true});assert.equal((await f.post({installationItemId:'passenger4'})).status,500);assert.ok(f.calls.every(c=>!c.init));
 });
-test('already linked or incomplete jobs cannot create another invoice',async()=>{
-  for(const options of [{linked:true},{complete:false}]){const f=fixture(options);assert.equal((await f.post()).status,500);assert.equal(f.calls.length,0);}
+test('already linked jobs cannot create another invoice',async()=>{
+  const f=fixture({linked:true});assert.equal((await f.post()).status,500);assert.equal(f.calls.length,0);
+});
+test('unfinished jobs can be invoiced without changing completion or active scheduling status',async()=>{
+  const f=fixture({complete:false});assert.equal((await f.post({installationItemId:'passenger4'})).status,200);
+  assert.equal(f.updates[0].quickbooks_invoice_id,'invoice-test');assert.equal(f.updates[0].payment_status,'unpaid');
+  for(const field of ['complete','completed_at','scheduled','job_status'])assert.equal(Object.hasOwn(f.updates[0],field),false,field);
+});
+test('syncing an early invoice updates payment without changing open-job status or completion',async()=>{
+  for(const balance of [0,500,1213.43]) {
+    const f=fixture({linked:true,complete:false,balance});assert.equal((await f.sync()).status,200);
+    assert.equal(f.updates[0].payment_status,balance===0?'paid':balance<1213.43?'partial':'unpaid');
+    for(const field of ['complete','completed_at','scheduled','job_status'])assert.equal(Object.hasOwn(f.updates[0],field),false,field);
+  }
+  const f=fixture({linked:true,complete:true,balance:0});assert.equal((await f.sync()).status,200);assert.equal(f.updates[0].job_status,'paid');
 });
 test('a paid completed job cannot acquire a new unpaid invoice or have its payment overwritten',async()=>{
   const f=fixture({paymentStatus:'paid'});const response=await f.post();

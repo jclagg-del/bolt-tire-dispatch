@@ -665,19 +665,18 @@ export default function EditJobPage() {
             </div>
 
             <div style={heroActions}>
-              {id && <JobInvoiceButton job={{ ...savedForm, id, quickbooks_invoice_id: quickbooksInvoiceId }}
-                disabledReason={JSON.stringify(form) !== JSON.stringify(savedForm) ? "Save Changes before creating an invoice" : saving || completing || archiving ? "Wait for the job update to finish" : undefined}
-                onBusyChange={setInvoicing} onCreated={fetchJob} />}
-              {completionTextJob && <CompletionTextButton key={String(completionTextJob.id)} job={completionTextJob} />}
-              {id && !isJhaExemptService(savedServiceType) && <JobJhaButton jobId={id} />}
+              <div style={actionRow}>
               <button
                 type="button"
                 onClick={() => handleSave()}
                 style={saveButton}
                 disabled={saving}
               >
-                {saving ? "Saving..." : "💾 Save Changes"}
+                {saving ? "Saving..." : "Save Changes"}
               </button>
+              {id && <JobInvoiceButton job={{ ...savedForm, id, quickbooks_invoice_id: quickbooksInvoiceId }}
+                disabledReason={JSON.stringify(form) !== JSON.stringify(savedForm) ? "Save changes first" : saving || completing || archiving ? "Job update in progress" : undefined}
+                onBusyChange={setInvoicing} onCreated={fetchJob} />}
 
               {!form.complete ? (
                 <button
@@ -688,7 +687,7 @@ export default function EditJobPage() {
                 >
                   {completing
                     ? "Completing..."
-                    : "✅ Complete Job"}
+                    : "Complete Job"}
                 </button>
               ) : (
                 <button
@@ -699,10 +698,14 @@ export default function EditJobPage() {
                 >
                   {completing
                     ? "Updating..."
-                    : "↩️ Reopen Job"}
+                    : "Reopen Job"}
                 </button>
               )}
-
+              </div>
+              <div style={{ ...actionRow, borderTop: "1px solid #e5e7eb", paddingTop: 12 }}>
+              {labelJob && <PrintLabelsButton style={labelButton} job={labelJob} />}
+              {completionTextJob && <CompletionTextButton key={String(completionTextJob.id)} job={completionTextJob} />}
+              {id && !isJhaExemptService(savedServiceType) && <JobJhaButton jobId={id} />}
               <button
                 type="button"
                 onClick={handleArchive}
@@ -711,10 +714,10 @@ export default function EditJobPage() {
               >
                 {archiving
                   ? "Archiving..."
-                  : "📦 Archive Job"}
+                  : "Archive Job"}
               </button>
 
-              {labelJob && <PrintLabelsButton style={labelButton} job={labelJob} />}
+              </div>
             </div>
           </div>
         </div>
@@ -1113,8 +1116,15 @@ const customerOrderBadge: React.CSSProperties = {
 };
 
 const heroActions: React.CSSProperties = {
+  display: "grid",
+  gap: 12,
+  width: "100%",
+};
+
+const actionRow: React.CSSProperties = {
   display: "flex",
-  gap: 10,
+  gap: 8,
+  alignItems: "flex-start",
   flexWrap: "wrap",
 };
 
@@ -1278,6 +1288,8 @@ const costTotalRow: React.CSSProperties = {
 };
 
 const saveButton: React.CSSProperties = {
+  minHeight: 44,
+  fontSize: 13,
   padding: "12px 14px",
   background: "#2563eb",
   color: "white",
@@ -1288,6 +1300,8 @@ const saveButton: React.CSSProperties = {
 };
 
 const completeButton: React.CSSProperties = {
+  minHeight: 44,
+  fontSize: 13,
   padding: "12px 14px",
   background: "#16a34a",
   color: "white",
@@ -1298,6 +1312,8 @@ const completeButton: React.CSSProperties = {
 };
 
 const reopenButton: React.CSSProperties = {
+  minHeight: 44,
+  fontSize: 13,
   padding: "12px 14px",
   background: "#f59e0b",
   color: "white",
@@ -1308,10 +1324,12 @@ const reopenButton: React.CSSProperties = {
 };
 
 const archiveButton: React.CSSProperties = {
+  minHeight: 44,
+  fontSize: 13,
   padding: "12px 14px",
-  background: "#6b7280",
-  color: "white",
-  border: "none",
+  background: "white",
+  color: "#64748b",
+  border: "1px solid #e2e8f0",
   borderRadius: 10,
   cursor: "pointer",
   fontWeight: 700,
@@ -1319,5 +1337,6 @@ const archiveButton: React.CSSProperties = {
 
 const labelButton: React.CSSProperties = {
   ...archiveButton,
-  background: "#172554",
+  background: "#f8fafc",
+  color: "#334155",
 };

@@ -33,11 +33,16 @@ function harness(options={}) {
   const render=()=>{cursor=0;tree=Button({job:{id:123,complete:true,...options.job},disabledReason:options.disabledReason,onCreated:async()=>{created++}});return tree};
   return {render,requests,get created(){return created},find:predicate=>nodes(tree).find(predicate),button:()=>nodes(tree).find(n=>n.type==='button'),confirm:()=>nodes(tree).find(n=>n.type==='button'&&n.props.children==='Create invoice in QuickBooks'),restore(){global.fetch=original}};
 }
-test('job invoice is disabled until completed and saved, and paid jobs direct staff to receipts',()=>{
+test('job invoice requires saved changes, and paid jobs direct staff to receipts',()=>{
   assert.match(block({complete:true,payment_status:'paid'}),/receipt/);
-  for(const options of [{job:{complete:false}},{job:{payment_status:'paid'}},{job:{invoice_number:'123'}},{disabledReason:'Save Changes before creating an invoice'}]) {
+  for(const options of [{job:{payment_status:'paid'}},{job:{invoice_number:'123'}},{disabledReason:'Save Changes before creating an invoice'}]) {
     const h=harness(options);try{h.render();assert.equal(h.button().props.disabled,true);assert.equal(h.requests.length,0);}finally{h.restore()}
   }
+});
+test('unfinished job enables Create invoice and opens confirmation without completing the job',()=>{
+  const h=harness({job:{complete:false}});try{
+    h.render();assert.equal(h.button().props.disabled,false);h.button().props.onClick();h.render();assert.ok(h.confirm());assert.equal(h.requests.length,0);
+  }finally{h.restore()}
 });
 test('confirmation is required; double click creates only once with the authenticated job ID',async()=>{
   let release;const wait=new Promise(r=>release=r),h=harness({wait});

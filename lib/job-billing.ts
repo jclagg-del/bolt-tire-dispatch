@@ -25,6 +25,5 @@ export function invoiceActionBlockReason(job: JobBillingRecord) {
   if (job.archived) return "Archived job";
   if (isJobPaid(job)) return "Paid — use Billing to send a receipt";
   if (job.invoice_number?.trim()) return "Invoice recorded — manage it in Billing";
-  if (!job.complete) return "Complete the job before creating an invoice";
   return null;
 }

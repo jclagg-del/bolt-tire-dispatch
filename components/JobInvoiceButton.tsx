@@ -59,7 +59,7 @@ export default function JobInvoiceButton({ job, disabledReason, onCreated, onBus
 
   return <div onClick={event => event.stopPropagation()}>
     <button type="button" disabled={busy || Boolean(blocked) || (!linked && uncertain)} title={blocked || undefined}
-      style={{ minHeight: 44, padding: "10px 14px", border: 0, borderRadius: 9, background: "#2563eb", color: "white", opacity: blocked ? 0.55 : 1, cursor: blocked ? "not-allowed" : "pointer" }}
+      style={{ minHeight: 44, padding: "10px 14px", fontSize: 13, fontWeight: 700, border: "1px solid #bfdbfe", borderRadius: 10, background: "#eff6ff", color: "#1d4ed8", opacity: blocked ? 0.55 : 1, cursor: blocked ? "not-allowed" : "pointer" }}
       onClick={() => linked ? run(false) : setConfirming(true)}>
       {busy ? "Working…" : linked ? "View invoice" : "Create invoice"}
     </button>
