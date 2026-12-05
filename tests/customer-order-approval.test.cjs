@@ -369,13 +369,13 @@ test('mapping changes retain portal authorization and completed/paid-order edit 
   }
 });
 
-test('VIN is optional, normalized, returned on read, and invalid VIN inputs cannot create an order', async () => {
+test('Kingdom VIN is required, normalized, returned on read, and invalid VIN inputs cannot create an order', async () => {
   const f = fixture({ orders: [] });
   const portal = loader({ '@/lib/supabase/admin': { createAdminClient: () => f.admin }, '@/lib/kingdom-auth': { hasKingdomAccess: async () => true }, '@/lib/fleet-order-notifications': { sendFleetOrderNotification: async () => {} } })('app/api/public/kingdom/orders/route.ts');
   const submit = vin => portal.POST(new Request('https://example.test', { method: 'POST', body: JSON.stringify(order(1, { ...portalFields, facility_id: 7, facility_name: 'Example', vin })) }));
-  for (const vin of [123, {}, 'X'.repeat(51)]) assert.equal((await submit(vin)).status, 400);
+  for (const vin of [undefined, null, '', '   ', 123, {}, 'X'.repeat(51)]) assert.equal((await submit(vin)).status, 400);
   assert.equal(f.tables.customer_orders.length, 0);
-  for (const [vin, expected] of [[undefined, null], ['', null], [' 1ftbw2cm1fka12345 ', '1FTBW2CM1FKA12345'], ['old123', 'OLD123']]) {
+  for (const [vin, expected] of [[' 1ftbw2cm1fka12345 ', '1FTBW2CM1FKA12345'], ['old123', 'OLD123']]) {
     assert.equal((await submit(vin)).status, 201);
     assert.equal(f.tables.customer_orders.at(-1).vin, expected);
   }
@@ -401,7 +401,10 @@ test('VIN and license plate are available in every fleet entry/edit screen and V
   for (const file of ['app/order/kingdom/page.tsx','app/kingdom-orders/[id]/page.tsx','app/orders/[id]/edit/page.tsx','app/jobs/[id]/page.tsx']) {
     const source = fs.readFileSync(path.resolve(__dirname,'..',file),'utf8');
     assert.match(source,/VIN/); assert.match(source,/license_plate/); assert.match(source,/vin/);
-    assert.doesNotMatch(source,/name="vin"[^>]*\brequired\b/);
+    if (file === 'app/order/kingdom/page.tsx') {
+      assert.match(source,/name="vin"[^>]*required=\{form.customer === "Kingdom Support Services"\}/);
+      assert.match(source,/vinError\(form.vin, form.customer === "Kingdom Support Services"\)/);
+    } else assert.doesNotMatch(source,/name="vin"[^>]*\brequired\b/);
   }
   const source = fs.readFileSync(path.resolve(__dirname,'../app/jobs/[id]/page.tsx'),'utf8');
   assert.match(source,/vin: data\.vin \|\| ""/); assert.match(source,/vin: normalizeVin\(form\.vin\)/);

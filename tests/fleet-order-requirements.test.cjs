@@ -14,7 +14,7 @@ function loader(stubs = {}) {
   };
 }
 const rules = loader()('lib/fleet-order-requirements.ts');
-const valid = { customer: 'Kingdom Support Services', submitted_by: 'QA', contact_name: 'QA', contact_number: '2015550100', facility_id: 1, facility_name: 'QA Facility', address: 'QA Address', vehicle_year: '2024', vehicle_make: 'Ford', vehicle_model: 'Transit', requested_date: '2026-10-26', requested_time: '11:00', service_method: 'installed', job_number: '00123', mo_number: '00456', tire_position: 'All', qty: 4, tire_size: '225/60R17' };
+const valid = { customer: 'Kingdom Support Services', submitted_by: 'QA', contact_name: 'QA', contact_number: '2015550100', facility_id: 1, facility_name: 'QA Facility', address: 'QA Address', vehicle_year: '2024', vehicle_make: 'Ford', vehicle_model: 'Transit', vin: '1FTBW2CM1FKA12345', requested_date: '2026-10-26', requested_time: '11:00', service_method: 'installed', job_number: '00123', mo_number: '00456', tire_position: 'All', qty: 4, tire_size: '225/60R17' };
 function fixture({ allowed = true, existing = {} } = {}) {
   const writes = [], notifications = [];
   const order = { id: '1', ...valid, payment_status: 'unpaid', approved_job_id: 4, ...existing };
@@ -88,6 +88,20 @@ test('portal authorization still protects create and edit', async () => {
   const f = fixture({ allowed: false });
   for (const method of ['POST','PATCH']) assert.equal((await f.call(method, valid)).status, 401);
   assert.equal(f.writes.length, 0);
+});
+test('every new Kingdom service requires a nonblank VIN before writes or notification', async () => {
+  for (const service_method of ['installed','delivery','pickup','delivery_pickup']) {
+    for (const vin of [undefined, null, '', '   ', '\t\n', 123, {}, 'X'.repeat(51)]) {
+      const f = fixture();
+      const response = await f.call('POST', { ...valid, service_method, vin });
+      assert.equal(response.status,400); assert.match((await response.json()).error,/VIN/);
+      assert.equal(f.writes.length,0); assert.equal(f.notifications.length,0);
+    }
+  }
+});
+test('HPR can still omit VIN; existing Kingdom records can be edited without a new VIN', async () => {
+  const hpr=fixture();assert.equal((await hpr.call('POST',{...valid,customer:'HPR',vin:undefined})).status,201);
+  const old=fixture({existing:{vin:null}});assert.equal((await old.call('PATCH',{...valid,vin:undefined,notes:'Existing order correction'})).status,200);
 });
 
 test('change email receives server-loaded previous values and normalized saved values for both organizations', async () => {

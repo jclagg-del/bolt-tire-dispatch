@@ -41,7 +41,7 @@ export async function POST(request: Request) {
   if (requirementsError) return NextResponse.json({ error: requirementsError }, { status: 400 });
 
   const quantity = Number(body.qty);
-  const vehicleError = vinError(body.vin);
+  const vehicleError = vinError(body.vin, customer === "Kingdom Support Services");
   if (vehicleError) return NextResponse.json({ error: vehicleError }, { status: 400 });
   if (body.tire_model != null && (typeof body.tire_model !== "string" || body.tire_model.length > 1000)) return NextResponse.json({ error: "Enter a tire model of no more than 1,000 characters." }, { status: 400 });
   if (!Number.isInteger(quantity) || quantity < 1 || quantity > 24) {

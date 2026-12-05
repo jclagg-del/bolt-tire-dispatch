@@ -4,6 +4,7 @@ import Link from "next/link";
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import KingdomPortalGate from "@/components/KingdomPortalGate";
+import { vinError } from "@/lib/vehicle-vin";
 import { FLEET_APPOINTMENT_TIMES as APPOINTMENT_TIMES, fleetOrderRequirementsError } from "@/lib/fleet-order-requirements";
 
 type OrderForm = {
@@ -398,6 +399,8 @@ export default function KingdomOrderPage() {
     if (!form.vehicle_year.trim()) return "Please enter the vehicle year.";
     if (!form.vehicle_make.trim()) return "Please enter the vehicle make.";
     if (!form.vehicle_model.trim()) return "Please enter the vehicle model.";
+    const vehicleError = vinError(form.vin, form.customer === "Kingdom Support Services");
+    if (vehicleError) return vehicleError;
     if (!form.requested_date) return "Please select a requested service date.";
     if (!isWeekday(form.requested_date)) return "Online appointments are available Monday through Friday.";
     if (!form.requested_time) return "Please select an available service time.";
@@ -790,9 +793,10 @@ export default function KingdomOrderPage() {
                   </div>
                 </div>
                 <div>
-                  <FieldLabel text="VIN" />
+                  <FieldLabel text="VIN" required={form.customer === "Kingdom Support Services"} />
                   <input type="text" name="vin" value={form.vin} onChange={handleChange}
-                    style={input} placeholder="Vehicle identification number (optional)"
+                    required={form.customer === "Kingdom Support Services"}
+                    style={input} placeholder={form.customer === "Kingdom Support Services" ? "Vehicle identification number" : "Vehicle identification number (optional)"}
                     maxLength={50} autoCapitalize="characters" autoCorrect="off" spellCheck={false} />
                 </div>
               </section>
