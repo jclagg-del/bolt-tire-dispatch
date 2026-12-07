@@ -5,6 +5,7 @@ import { supabase } from "@/lib/supabase";
 import { useRouter } from "next/navigation";
 import AppHeader from "@/components/AppHeader";
 import { paidTiresQueueUrl } from "@/lib/paid-tires-queue";
+import { fetchPaidTireQuotes } from "@/lib/paid-tire-quotes";
 import { dashboardRevenueForDay, revenueDateKey } from "@/lib/dashboard-revenue";
 
 type Job = {
@@ -125,7 +126,7 @@ export default function DashboardPage() {
   const [vehicles, setVehicles] = useState<Vehicle[]>(fallbackVehicles);
   const [assignments, setAssignments] = useState<Record<string, string>>({});
   const [newOrdersCount, setNewOrdersCount] = useState(0);
-  const [tiresToOrderCount, setTiresToOrderCount] = useState(0);
+  const [tiresToOrderCount, setTiresToOrderCount] = useState<number | string>("…");
   const [loading, setLoading] = useState(true);
 
   const [todayKey, setTodayKey] = useState(() => revenueDateKey(new Date()));
@@ -183,13 +184,15 @@ export default function DashboardPage() {
   };
 
   const fetchTiresToOrder = async () => {
-    const { count, error } = await supabase.from("jobs").select("id", { count: "exact", head: true }).eq("payment_status", "paid").eq("tires_ordered", false).eq("archived", false).not("source_quote_id", "is", null);
-    if (error) {
-      console.error("Dashboard website order count error:", error.message);
-      setTiresToOrderCount(0);
-      return;
+    try {
+      const quotes = await fetchPaidTireQuotes();
+      const { count, error } = await supabase.from("jobs").select("id", { count: "exact", head: true }).eq("payment_status", "paid").eq("tires_ordered", false).eq("archived", false).not("source_quote_id", "is", null);
+      if (error) throw error;
+      setTiresToOrderCount((count || 0) + quotes.length);
+    } catch (error) {
+      console.error("Dashboard paid tire queue error:", error);
+      setTiresToOrderCount("Retry");
     }
-    setTiresToOrderCount(count || 0);
   };
 
   const fetchJobs = async () => {

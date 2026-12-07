@@ -10,6 +10,7 @@ import CompletionTextButton from "@/components/CompletionTextButton";
 import JobInvoiceButton from "@/components/JobInvoiceButton";
 import { isJhaExemptService } from "@/lib/job-completion";
 import { isPaidTiresToOrder } from "@/lib/paid-tires-queue";
+import PaidTireQuotes from "@/components/PaidTireQuotes";
 
 type Job = {
   id: string | number;
@@ -462,7 +463,7 @@ function JobsPageContent() {
           <div>
             <div style={eyebrow}>Jobs</div>
             <h1 style={title}>{paidTiresQueue ? "Paid Tires to Order" : "All Jobs"}</h1>
-            <p style={subtitle}>{paidTiresQueue ? "Paid quote purchases whose tires have not been ordered. Unscheduled purchases are included." : "Search, filter, open, and manage every job in one place."}</p>
+            <p style={subtitle}>{paidTiresQueue ? "Paid quotes and jobs whose tires still need ordering. Unconverted and unscheduled purchases are included." : "Search, filter, open, and manage every job in one place."}</p>
           </div>
 
           <Link href="/jobs/new" style={{ textDecoration: "none" }}>
@@ -597,14 +598,16 @@ function JobsPageContent() {
         </div>
 
         <div style={resultCount}>
-          Showing {filteredJobs.length} of {queueJobs.length} {paidTiresQueue ? "paid purchases awaiting tire orders" : "jobs"}
+          Showing {filteredJobs.length} of {queueJobs.length} {paidTiresQueue ? "paid jobs awaiting tire orders; unconverted quotes are listed separately below" : "jobs"}
         </div>
       </div>
 
+      {paidTiresQueue && <PaidTireQuotes search={searchText} />}
+      {paidTiresQueue && <h2 style={{ fontSize: 18 }}>Paid jobs awaiting tires</h2>}
       {loading ? (
         <div style={loadingBox}>Loading jobs...</div>
       ) : filteredJobs.length === 0 ? (
-        <div style={emptyBox}>No jobs found.</div>
+        <div style={emptyBox}>{paidTiresQueue ? "No matching paid jobs awaiting tires." : "No jobs found."}</div>
       ) : (
         filteredJobs.map((job) => {
           const tireText = [job.qty, job.tires, job.size].filter(Boolean).join(" • ");

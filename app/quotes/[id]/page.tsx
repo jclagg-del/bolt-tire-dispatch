@@ -153,6 +153,9 @@ export default function QuoteDetailPage() {
     const paymentDate = paidThroughStripe ? new Date().toISOString() : null;
     const combinedNotes = [quote.notes, `Converted from quote #${quote.quote_number}`, quote.requested_date ? `Requested service date: ${quote.requested_date}${quote.requested_time ? ` at ${quote.requested_time}` : ""} (confirm with customer)` : null, quote.service_call_fee > 0 ? `Service call: $${Number(quote.service_call_fee).toFixed(2)}` : null].filter(Boolean).join("\n");
     const { data: job, error } = await supabase.from("jobs").insert({
+      source_quote_id: quote.id,
+      tires_ordered: false,
+      archived: false,
       additional_items: quote.additional_items || [],
       customer: quote.customer, contact_name: quote.contact_name, phone: quote.phone, email: quote.email,
       vehicle: quote.vehicle, tires: [ `${selected.brand} ${selected.model}`, selected.rear_model ? `Rear: ${selected.rear_brand || selected.brand} ${selected.rear_model}` : null ].filter(Boolean).join(" / "), size: [quoteOptionSize(quote, selected), quote.rear_tire_size ? `Rear: ${quote.rear_tire_size}` : null].filter(Boolean).join(" / "),
