@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createAdminClient, requireApiUser } from "@/lib/supabase/admin";
+import { isDeliveryService } from "@/lib/job-completion";
 
 function escapeHtml(value: string) {
   return value.replace(/[&<>"]/g, (character) => ({
@@ -61,7 +62,7 @@ export async function POST(request: Request) {
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const { jobId, mode } = await request.json();
   const admin = createAdminClient();
-  const { data: job, error: jobError } = await admin.from("jobs").select("id,customer,contact_name,phone,po_number,mo_number,vehicle,unit_number,vehicle_mileage,service_type,completed_at,complete,review_request_sent_at").eq("id", jobId).single();
+  const { data: job, error: jobError } = await admin.from("jobs").select("id,customer,contact_name,facility_name,phone,po_number,mo_number,vehicle,unit_number,vehicle_mileage,service_type,completed_at,complete,review_request_sent_at").eq("id", jobId).single();
   if (jobError || !job) return NextResponse.json({ error: "Job not found" }, { status: 404 });
   if (!job.complete) return NextResponse.json({ skipped: true });
 
@@ -79,7 +80,8 @@ export async function POST(request: Request) {
 
   if (mode === "review_text") return NextResponse.json({ skipped: true, reason: "fleet-account" });
 
-  const { data: order } = await admin.from("customer_orders").select("id,completion_notification_sent_at").eq("approved_job_id", job.id).maybeSingle();
+  const { data: order, error: orderError } = await admin.from("customer_orders").select("id,mo_number,contact_name,facility_name,completion_notification_sent_at").eq("approved_job_id", job.id).maybeSingle();
+  if (orderError) return NextResponse.json({ error: "Could not verify the linked order and its delivery notification. Please retry." }, { status: 503 });
   if (order?.completion_notification_sent_at) return NextResponse.json({ sent: true, duplicate: true });
   const apiKey = process.env.RESEND_API_KEY;
   if (!apiKey) return NextResponse.json({ error: "Completion email is not connected yet" }, { status: 503 });
@@ -88,10 +90,15 @@ export async function POST(request: Request) {
   const recipient = isHpr
     ? (process.env.HPR_NOTIFICATION_EMAIL || "HPRVM.US@jw.org")
     : (process.env.KINGDOM_NOTIFICATION_EMAIL || "ksspartsorders@jw.org");
-  const status = "COMPLETED";
+  const delivery = isDeliveryService(job.service_type);
+  const status = delivery ? "DELIVERED" : "COMPLETED";
   const jobNumber = job.po_number || "Not provided";
-  const moNumber = job.mo_number || "Not provided";
-  const subject = `${status} | Job/PO ${jobNumber} | MO ${moNumber}`;
+  // MO / Description contains the person these tires are for; the facility
+  // contact is a different person and must never be used as their substitute.
+  const moNumber = String(job.mo_number || "").trim() || (delivery ? String(order?.mo_number || "").trim() : "") || "Not provided";
+  const facility = String(job.facility_name || order?.facility_name || "").trim() || "Not provided";
+  const contact = String(job.contact_name || order?.contact_name || "").trim() || "Not provided";
+  const subject = (delivery ? `${status} | For / MO: ${moNumber} | Job/PO ${jobNumber}` : `${status} | Job/PO ${jobNumber} | MO ${moNumber}`).replace(/[\r\n]+/g, " ");
   const completed = job.completed_at ? new Date(job.completed_at).toLocaleString("en-US", { timeZone: "America/New_York" }) : "Completed";
   const vehicle = [job.vehicle, job.unit_number && `Unit ${job.unit_number}`].filter(Boolean).join(" • ") || "Not provided";
   const mileage = String(job.vehicle_mileage || "").trim() || "Not provided";
@@ -104,7 +111,8 @@ export async function POST(request: Request) {
       reply_to: "office@bolttire.com",
       to: [recipient],
       subject,
-      html: `<h2>${isHpr ? "HPR" : "Kingdom Support Services"} job completed</h2><p><strong>Status:</strong> Completed</p><p><strong>Job/PO:</strong> ${escapeHtml(jobNumber)}</p><p><strong>MO:</strong> ${escapeHtml(moNumber)}</p><p><strong>Vehicle:</strong> ${escapeHtml(vehicle)}</p><p><strong>Mileage:</strong> ${escapeHtml(mileage)}</p><p><strong>Service:</strong> ${escapeHtml(service)}</p><p><strong>Completed:</strong> ${escapeHtml(completed)} ET</p>`,
+      html: `<h2>${isHpr ? "HPR" : "Kingdom Support Services"} ${delivery ? "tires delivered" : "job completed"}</h2>${delivery ? `<div style="padding:16px;border-left:4px solid #2563eb;background:#eff6ff"><strong>For / MO Number / Description:</strong><br><span style="font-size:22px;font-weight:700">${escapeHtml(moNumber)}</span></div><p><strong>Facility:</strong> ${escapeHtml(facility)}<br><strong>Facility contact:</strong> ${escapeHtml(contact)}</p>` : ""}<p><strong>Status:</strong> ${delivery ? "Delivered" : "Completed"}</p><p><strong>Job/PO:</strong> ${escapeHtml(jobNumber)}</p>${delivery ? "" : `<p><strong>MO:</strong> ${escapeHtml(moNumber)}</p>`}<p><strong>Vehicle:</strong> ${escapeHtml(vehicle)}</p><p><strong>Mileage:</strong> ${escapeHtml(mileage)}</p><p><strong>Service:</strong> ${escapeHtml(service)}</p><p><strong>Completed:</strong> ${escapeHtml(completed)} ET</p>`,
+      ...(delivery ? { text: `${isHpr ? "HPR" : "Kingdom Support Services"} tires delivered\nFor / MO Number / Description: ${moNumber}\nFacility: ${facility}\nFacility contact: ${contact}\nJob/PO: ${jobNumber}\nVehicle: ${vehicle}\nService: ${service}\nCompleted: ${completed} ET` } : {}),
     }),
   });
   const result = await response.json();
